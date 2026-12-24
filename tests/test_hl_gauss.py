@@ -208,3 +208,28 @@ def test_hl_gauss_layer_reduction():
 
     assert loss_mask.item() > 0.
 
+
+def test_running_stats_variance_of_batched_values():
+    from hl_gauss_pytorch.hl_gauss import RunningMeanVariance, HLGaussLossFromRunningStats
+
+    torch.manual_seed(0)
+
+    running_stats = RunningMeanVariance()
+
+    for _ in range(200):
+        running_stats(torch.randn(256) * 5. + 2.)
+
+    assert torch.allclose(running_stats.running_mean, torch.tensor(2.), atol = 0.1)
+    assert torch.allclose(running_stats.running_std_dev, torch.tensor(5.), atol = 0.1)
+
+    # the support should then span the std dev range of the targets
+
+    loss_fn = HLGaussLossFromRunningStats(num_bins = 32, std_dev_range = 3, warn_out_of_range = False)
+
+    for _ in range(200):
+        loss_fn(torch.randn(256, 32), torch.randn(256) * 5. + 2.)
+
+    hl_gauss_loss = loss_fn.hl_gauss_loss
+
+    assert abs(hl_gauss_loss.min_value - (2. - 15.)) < 0.5
+    assert abs(hl_gauss_loss.max_value - (2. + 15.)) < 0.5

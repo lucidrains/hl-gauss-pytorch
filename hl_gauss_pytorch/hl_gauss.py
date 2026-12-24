@@ -289,8 +289,12 @@ class RunningMeanVariance(Module):
         new_mean = values.mean()
         delta = new_mean - mean
 
+        prev_mean = mean
         mean = mean + delta / time
-        estimate_p = estimate_p + (new_mean - mean) * delta
+
+        # accumulate over the individual values, so the variance within the batch is accounted for
+
+        estimate_p = estimate_p + ((values - prev_mean) * (values - mean)).mean()
 
         self.running_mean.copy_(mean)
         self.running_estimate_p.copy_(estimate_p)
